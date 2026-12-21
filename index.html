@@ -183,6 +183,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script>
 (()=>{'use strict';
  const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
  const drawer=$('#accountDrawer'),backdrop=$('#accountBackdrop');
  let client=null,user=null,initStarted=false,lastInitError='',lastLoaderError='',activeSource='не выбран';
  window.TREIFULKIN_DIAGNOSTICS={stage:'script-start',sdk:false,config:false,source:'не выбран',lastError:''};
