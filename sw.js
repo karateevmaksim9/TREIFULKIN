@@ -1,10 +1,11 @@
-const CACHE = 'treifulkin-shell-v18';
-const SHELL = ['./', './index.html', './supabase-config.js', './manifest.webmanifest', './icon.svg'];
+// TREIFULKIN service worker v19.
+const CACHE = 'treifulkin-shell-v19';
+const SHELL = ['./manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll(SHELL))
+      .then(cache => cache.addAll(SHELL).catch(() => {}))
       .then(() => self.skipWaiting())
   );
 });
@@ -12,7 +13,10 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(
+        keys.filter(key => key.startsWith('treifulkin-shell-') && key !== CACHE)
+          .map(key => caches.delete(key))
+      ))
       .then(() => self.clients.claim())
   );
 });
@@ -20,6 +24,26 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+
+  const url = new URL(request.url);
+  const isAppDocument = request.mode === 'navigate' ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('/supabase-config.js');
+
+  if (isAppDocument) {
+    event.respondWith(
+      fetch(new Request(request, { cache: 'no-store' })).catch(() => {
+        if (request.mode === 'navigate') {
+          return new Response(
+            'TREIFULKIN временно недоступен. Проверь подключение к интернету и обнови страницу.',
+            { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+          );
+        }
+        return Response.error();
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(request).then(response => {
@@ -30,13 +54,7 @@ self.addEventListener('fetch', event => {
       return response;
     }).catch(async () => {
       const cached = await caches.match(request);
-      if (cached) return cached;
-      // Only navigations may fall back to the app shell. Never return HTML for JS/CSS/config.
-      if (request.mode === 'navigate') {
-        const shell = await caches.match('./index.html');
-        if (shell) return shell;
-      }
-      return Response.error();
+      return cached || Response.error();
     })
   );
 });
