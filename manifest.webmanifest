@@ -1,0 +1,14 @@
+{
+  "name": "TREIFULKIN Creative Digital Studio",
+  "short_name": "TREIFULKIN",
+  "description": "Логотипы, сайты и визуальные решения для бизнеса.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090b12",
+  "theme_color": "#090b12",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
