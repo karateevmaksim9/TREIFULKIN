@@ -184,7 +184,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 (()=>{'use strict';
  const $=s=>document.querySelector(s);
  const drawer=$('#accountDrawer'),backdrop=$('#accountBackdrop');
- let client=null,user=null,initStarted=false;
+ let client=null,user=null,initStarted=false,lastInitError='',lastLoaderError='',activeSource='не выбран';
+ window.TREIFULKIN_DIAGNOSTICS={stage:'script-start',sdk:false,config:false,source:'не выбран',lastError:''};
+ window.addEventListener('error',e=>{const f=String(e.filename||'');if(f.includes('supabase-config.js')){lastLoaderError='Не удалось выполнить supabase-config.js: '+(e.message||'ошибка скрипта');window.TREIFULKIN_DIAGNOSTICS.lastError=lastLoaderError;}});
+ window.addEventListener('unhandledrejection',e=>{const m=String(e.reason?.message||e.reason||'ошибка Promise');window.TREIFULKIN_DIAGNOSTICS.lastError='Необработанная ошибка: '+m;console.error('TREIFULKIN unhandled rejection:',e.reason);});
  const myOrdersStatus=$('#myOrdersStatus'),myOrdersList=$('#myOrdersList');
  const adminPanel=$('#adminPanel'),adminStatus=$('#adminStatus'),adminOrders=$('#adminOrders');
  const catalogList=$('#catalogList'),catalogStatus=$('#catalogStatus'),serviceForm=$('#serviceEditor');
@@ -207,12 +210,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   if(initStarted||client)return;
   initStarted=true;
   try{
+   window.TREIFULKIN_DIAGNOSTICS.stage='config-check';
    const cfg=window.TREIFULKIN_SUPABASE||{};
-   const ready=!!(cfg.url&&cfg.anonKey&&!cfg.url.includes('YOUR_')&&!cfg.anonKey.includes('YOUR_')&&window.supabase&&typeof window.supabase.createClient==='function');
+   const configOk=!!(cfg.url&&cfg.anonKey&&!cfg.url.includes('YOUR_')&&!cfg.anonKey.includes('YOUR_'));
+   window.TREIFULKIN_DIAGNOSTICS.config=configOk;
+   window.TREIFULKIN_DIAGNOSTICS.sdk=!!(window.supabase&&typeof window.supabase.createClient==='function');
+   const ready=!!(configOk&&window.TREIFULKIN_DIAGNOSTICS.sdk);
    window.TREIFULKIN_SUPABASE_READY=ready;
-   if(!ready){initStarted=false;status('Supabase недоступен или не настроен. Проверь конфигурацию и загрузку библиотеки.',true);return}
+   if(!ready){initStarted=false;lastInitError=!configOk?'Не найдена или неполная конфигурация supabase-config.js':'SDK загружен без метода createClient';window.TREIFULKIN_DIAGNOSTICS.stage='preflight-failed';window.TREIFULKIN_DIAGNOSTICS.lastError=lastInitError;status('Диагностика: '+lastInitError,true);return}
+   window.TREIFULKIN_DIAGNOSTICS.stage='create-client';
    client=window.supabase.createClient(cfg.url,cfg.anonKey);
    window.TREIFULKIN_ACCOUNT={get client(){return client},get user(){return user},isReady:true};
+   window.TREIFULKIN_DIAGNOSTICS.stage='auth-get-session';
    const {data,error}=await client.auth.getSession();
    if(error)throw error;
    await showUser(data.session?.user||null);
@@ -226,6 +235,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     },0);
    });
   }catch(e){
+   lastInitError=(e?.name?e.name+': ':'')+(e?.message||String(e));window.TREIFULKIN_DIAGNOSTICS.stage='init-failed';window.TREIFULKIN_DIAGNOSTICS.lastError=lastInitError;
    client=null;window.TREIFULKIN_SUPABASE_READY=false;initStarted=false;
    console.error('TREIFULKIN Supabase initialization failed:',e);
    status('Ошибка подключения к Supabase: '+(e?.message||'неизвестная ошибка'),true);
@@ -247,7 +257,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   return message||'Не удалось выполнить запрос. Попробуй ещё раз.';
  }
  async function authCall(kind){
-  if(!client){status('Сервер не подключён. Проверь supabase-config.js и интернет.',true);return}
+  if(!client){const detail=lastInitError||lastLoaderError||window.TREIFULKIN_DIAGNOSTICS.lastError||'инициализация не завершилась';status('ДИАГНОСТИКА v17: клиент Supabase не создан. Этап: '+window.TREIFULKIN_DIAGNOSTICS.stage+'. Причина: '+detail,true);return}
   if(kind==='up'&&!$('#privacyConsent').checked){status('Для регистрации подтверди согласие с политикой конфиденциальности и пользовательским соглашением.',true);return}
   const email=$('#authEmail').value.trim().toLowerCase();
   const password=$('#authPassword').value;
@@ -306,14 +316,19 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
  window.TREIFULKIN_ACCOUNT={get client(){return client},get user(){return user},get isReady(){return !!client}};
  async function loadSupabase(sources,index=0){
   if(client)return;
+  window.TREIFULKIN_DIAGNOSTICS.stage='sdk-loading';
   if(index===0 && window.supabase && typeof window.supabase.createClient==='function'){await init();if(client)return}
   if(index>=sources.length){
    window.TREIFULKIN_SUPABASE_READY=false;
-   status('Не удалось загрузить Supabase JS. Проверьте интернет или временную доступность CDN.',true);
-   console.error('TREIFULKIN: all Supabase module and UMD sources failed');
+   const detail=lastInitError||lastLoaderError||window.TREIFULKIN_DIAGNOSTICS.lastError||'все источники SDK завершились ошибкой';
+   window.TREIFULKIN_DIAGNOSTICS.stage='all-sources-failed';
+   status('ДИАГНОСТИКА v17: Supabase не запустился. Конфигурация: '+(window.TREIFULKIN_DIAGNOSTICS.config?'найдена':'не найдена')+'. SDK: '+(window.TREIFULKIN_DIAGNOSTICS.sdk?'найден':'не найден')+'. Последняя причина: '+detail,true);
+   console.error('TREIFULKIN: all Supabase sources failed:',detail);
    return;
   }
   const source=sources[index];
+  activeSource=source.url;window.TREIFULKIN_DIAGNOSTICS.source=source.url;
+  status('Диагностика v17: проверяю загрузку Supabase ('+(index+1)+'/'+sources.length+')…');
   try{
    if(source.type==='module'){
     // Dynamic ESM import works even when the classic UMD bundle is blocked by a CDN or browser cache.
@@ -335,7 +350,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     });
     if(window.supabase&&typeof window.supabase.createClient==='function'){await init();if(client)return}
    }
-  }catch(err){console.warn('TREIFULKIN: Supabase source failed:',source.url,err?.message||err)}
+  }catch(err){lastLoaderError=(err?.name?err.name+': ':'')+(err?.message||String(err))+' ['+source.url+']';window.TREIFULKIN_DIAGNOSTICS.lastError=lastLoaderError;console.warn('TREIFULKIN: Supabase source failed:',source.url,err?.message||err)}
   await loadSupabase(sources,index+1);
  }
  loadSupabase([
