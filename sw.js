@@ -1,4 +1,4 @@
-const CACHE = 'treifulkin-shell-v17';
+const CACHE = 'treifulkin-shell-v18';
 const SHELL = ['./', './index.html', './supabase-config.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
