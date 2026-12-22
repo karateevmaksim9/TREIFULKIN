@@ -204,6 +204,7 @@ const $$=s=>Array.from(document.querySelectorAll(s));
 
 async function renderPublicCatalog(){
   const root=$('#serviceCards');
+  const catalogLang=document.documentElement.catalogLang==='en'?'en':'ru';
   if(!root)return;
 
   if(!client){
@@ -236,12 +237,12 @@ async function renderPublicCatalog(){
       icon.textContent=item.icon||'✳';
 
       const title=document.createElement('h3');
-      title.textContent=lang==='en'
+      title.textContent=catalogLang==='en'
         ?(item.title_en||item.title_ru)
         :item.title_ru;
 
       const desc=document.createElement('p');
-      desc.textContent=lang==='en'
+      desc.textContent=catalogLang==='en'
         ?(item.description_en||item.description_ru)
         :item.description_ru;
 
@@ -251,7 +252,7 @@ async function renderPublicCatalog(){
       const showPrice=()=>{
         price.textContent=item.price_kzt
           ?Number(item.price_kzt).toLocaleString('ru-RU')+' ₸'
-          :(lang==='en'?'PRICE ON REQUEST':'СТОИМОСТЬ ПО ЗАПРОСУ');
+          :(catalogLang==='en'?'PRICE ON REQUEST':'СТОИМОСТЬ ПО ЗАПРОСУ');
       };
       showPrice();
 
@@ -320,7 +321,7 @@ async function renderPublicCatalog(){
       const add=document.createElement('button');
       add.type='button';
       add.className='card-action';
-      add.textContent=lang==='en'
+      add.textContent=catalogLang==='en'
         ?'＋ Add to cart'
         :'＋ В корзину';
 
